@@ -8,7 +8,7 @@ const alarmMaxDuration = 10 * 60 * 1000;
 const chimeMaxDuration = 5 * 1000;
 const alarmLimit = 10;
 const chimeLimit = 30;
-const chimeSounds = { classic: 'chime.wav', soft: 'chime-soft.wav', digital: 'chime-digital.wav', bell: 'chime-bell.wav', low: 'chime-low.wav' };
+const chimeSounds = { classic: 'chime.wav', soft: 'chime-soft.wav', digital: 'chime-digital.wav', bell: 'chime-bell.wav', low: 'chime-low.wav', nhk: 'chime-nhk.wav' };
 const BUILD_DATE = '2026/12/15 09:52:33';
 const localDateString = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 // Fixed installation location. Geolocation is requested only by the location button.
@@ -118,7 +118,7 @@ const AlarmManager = {
           this.fired.set(a.id, stamp);
           a.enabled = false;
           this.save();
-          hits.push({ type: 'alarm', id: a.id, chime: a.chime === true, label: `${a.label ? `${a.label} · ` : ''}${a.date} ${pad(a.hour)}:${pad(a.minute)} の${a.chime ? '時報' : 'アラーム'}` });
+          hits.push({ type: 'alarm', id: a.id, chime: a.chime === true, sound: a.sound, label: `${a.label ? `${a.label} · ` : ''}${a.date} ${pad(a.hour)}:${pad(a.minute)} の${a.chime ? '時報' : 'アラーム'}` });
         }
         continue;
       }
@@ -129,7 +129,7 @@ const AlarmManager = {
         const stamp = scheduled.getTime();
         if (a.days.includes(scheduled.getDay()) && stamp > start && stamp <= now && this.fired.get(a.id) !== stamp) {
           this.fired.set(a.id, stamp);
-          hits.push({ type: 'alarm', id: a.id, chime: a.chime === true, label: `${a.label ? `${a.label} · ` : ''}${pad(a.hour)}:${pad(a.minute)} の${a.chime ? '時報' : 'アラーム'}` });
+          hits.push({ type: 'alarm', id: a.id, chime: a.chime === true, sound: a.sound, label: `${a.label ? `${a.label} · ` : ''}${pad(a.hour)}:${pad(a.minute)} の${a.chime ? '時報' : 'アラーム'}` });
         }
       }
     }
@@ -344,6 +344,7 @@ const UI = {
     $('#repeat-field').hidden = oneTime;
   },
   ring(items) {
+    stopPreview();
     this.ringing.push(...items);
     $('#ring-title').textContent = this.ringing.some(i => i.type === 'alarm') ? 'アラームの時間です' : 'タイマーが終了しました';
     $('#ring-stop').hidden = false;
@@ -383,9 +384,26 @@ document.addEventListener('click', () => SoundManager.unlock());
 document.addEventListener('keydown', () => SoundManager.unlock());
 $('#alarm-add').onclick = () => UI.openEditor();
 $('#chime-add').onclick = () => UI.openEditor(null, true);
-$('#chime-sound').onchange = () => {
-  SoundManager.chimeAudio.src = `sounds/${chimeSounds[$('#chime-sound').value] || chimeSounds.classic}`;
-  SoundManager.chimeAudio.load();
+const preview = new Audio();
+const previewButton = $('#sound-preview');
+function stopPreview() {
+  preview.pause();
+  previewButton.textContent = '▶ 試聴';
+}
+preview.onended = stopPreview;
+$('#alarm-dialog').addEventListener('close', stopPreview);
+$('#chime-sound').onchange = stopPreview;
+previewButton.onclick = async () => {
+  if (!preview.paused) return stopPreview();
+  preview.src = UI.editingChime ? `sounds/${chimeSounds[$('#chime-sound').value]}` : SoundManager.audio.src;
+  previewButton.textContent = '■ 停止';
+  try {
+    await preview.play();
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    stopPreview();
+    $('#form-error').textContent = '試聴できませんでした。';
+  }
 };
 $('#alarm-form').onsubmit = event => UI.saveEditor(event);
 $('#dialog-close').onclick = $('#dialog-cancel').onclick = () => $('#alarm-dialog').close();
