@@ -13,7 +13,7 @@ GitHub Pages URL：<https://temochiz-lab.github.io/20261002Oclock/>
 ## 主な機能
 
 - **時計**：端末の現在時刻を24時間表記（HH:MM:SS）で表示。日付と曜日も表示します。
-- **時報**：アラームと分けて設定し、曜日指定で「ピッ、ピッ……ピー」と一度鳴らします。
+- **時報**：最大30件。曜日指定と5種類の音を選べ、設定時刻に一度鳴って5秒後に自動停止します。
 - **アラーム**：最大10件。曜日指定、毎日、一回限り、任意ラベル、ON/OFF、編集、削除に対応し、変更はブラウザに自動保存します。
 - **スヌーズ**：アラーム音は最大10分で自動停止します。鳴動中に停止、または5分後の再通知を選べます。
 - **タイマー**：1・3・5・10・20・30・60・120分のボタンで開始します。動作中・一時停止中に押すと、その分を残り時間に加算します。
@@ -35,6 +35,7 @@ GitHub Pages URL：<https://temochiz-lab.github.io/20261002Oclock/>
 | `app.js` | 時計・アラーム・タイマー・天気・音・保存処理 |
 | `sounds/alarm.mp3` | 独自に生成した通知音（MIT） |
 | `sounds/chime.wav` | 時報の短い通知音 |
+| `sounds/chime-soft.wav`、`sounds/chime-digital.wav`、`sounds/chime-bell.wav`、`sounds/chime-low.wav` | 時報の選択音 |
 | `docs/README.ja.md` | 操作方法 |
 | `tests/browser.cjs` | Playwrightによるブラウザ動作テスト |
 

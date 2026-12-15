@@ -22,3 +22,5 @@ body{min-height:100vh;overflow-x:hidden}
 .workspace .card{padding:clamp(12px,1.5vw,20px)}
 @media(max-width:900px) and (min-width:761px){.alarm-row{gap:4px}.toggle{min-width:45px;padding:6px}.alarm-row .icon-button{padding:7px 3px;font-size:11px}}
 @media(max-width:760px){.workspace{grid-template-columns:1fr;gap:18px}}
+
+#chime-sound{width:100%;margin:8px 0 18px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#16222c;color:var(--ink)}

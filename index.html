@@ -56,6 +56,10 @@
       <label class="field-label" for="alarm-label">ラベル（任意）</label><input id="alarm-label" type="text" maxlength="40" placeholder="例：起床、薬を飲む">
       <label id="one-time-option" class="enabled-label"><input id="one-time" type="checkbox"> 一回限りのアラーム</label>
       <label id="chime-option" class="enabled-label" hidden><input id="chime" type="checkbox" checked disabled> 時報（1回だけ鳴る・スヌーズなし）</label>
+      <label id="chime-sound-field" class="field-label" hidden for="chime-sound">時報の音</label>
+      <select id="chime-sound" hidden>
+        <option value="classic">定番</option><option value="soft">やさしい</option><option value="digital">電子音</option><option value="bell">ベル</option><option value="low">低め</option>
+      </select>
       <fieldset id="repeat-field"><legend>繰り返す曜日</legend><div id="days" class="days"></div><button type="button" id="every-day" class="text-button">毎日を選択</button></fieldset>
       <label class="enabled-label"><input id="alarm-enabled" type="checkbox" checked> アラームを有効にする</label>
       <p id="form-error" class="error" role="alert"></p>

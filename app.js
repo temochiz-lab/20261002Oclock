@@ -6,7 +6,10 @@ const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
 const alarmKey = 'clockApp.alarms';
 const alarmMaxDuration = 10 * 60 * 1000;
 const chimeMaxDuration = 5 * 1000;
-const BUILD_DATE = '2026/11/24 22:00:49';
+const alarmLimit = 10;
+const chimeLimit = 30;
+const chimeSounds = { classic: 'chime.wav', soft: 'chime-soft.wav', digital: 'chime-digital.wav', bell: 'chime-bell.wav', low: 'chime-low.wav' };
+const BUILD_DATE = '2026/12/15 09:52:33';
 const localDateString = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 // Fixed installation location. Geolocation is requested only by the location button.
 const fixedLocation = { latitude: 35.6947, longitude: 139.982, name: '船橋市' };
@@ -37,10 +40,12 @@ const SoundManager = {
       if (soundButton) soundButton.textContent = '音を有効にする（再試行）';
     }
   },
-  async play(chime = false) {
+  async play(chime = null) {
     clearTimeout(this.stopTimeout);
     if (chime) {
       this.audio.pause(); this.audio.currentTime = 0;
+      this.chimeAudio.src = `sounds/${chimeSounds[chime] || chimeSounds.classic}`;
+      this.chimeAudio.load();
       this.chimeAudio.loop = false;
       try {
         this.chimeAudio.currentTime = 0;
@@ -82,11 +87,14 @@ const AlarmManager = {
       const raw = localStorage.getItem(alarmKey);
       if (!raw) return;
       const alarms = JSON.parse(raw);
-      if (!Array.isArray(alarms) || alarms.length > 10 || !alarms.every(a =>
+      if (!Array.isArray(alarms) || alarms.length > alarmLimit + chimeLimit ||
+        alarms.filter(a => a && a.chime === true).length > chimeLimit ||
+        alarms.filter(a => a && a.chime !== true).length > alarmLimit || !alarms.every(a =>
         a && typeof a.id === 'string' && Number.isInteger(a.hour) && a.hour >= 0 && a.hour < 24 &&
         Number.isInteger(a.minute) && a.minute >= 0 && a.minute < 60 && typeof a.enabled === 'boolean' &&
         Array.isArray(a.days) && a.days.length > 0 && a.days.every(d => Number.isInteger(d) && d >= 0 && d < 7) &&
         (a.label === undefined || typeof a.label === 'string') &&
+        (a.sound === undefined || Object.hasOwn(chimeSounds, a.sound)) &&
         (a.oneTime === true ? /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') : true)
       ) || new Set(alarms.map(a => a.id)).size !== alarms.length) throw new Error('Invalid data');
       this.alarms = alarms;
@@ -257,10 +265,10 @@ const UI = {
     list.replaceChildren(); chimeList.replaceChildren();
     const alarms = AlarmManager.alarms.filter(a => !a.chime);
     const chimes = AlarmManager.alarms.filter(a => a.chime);
-    $('#alarm-count').textContent = `${alarms.length} / 10`;
-    $('#chime-count').textContent = chimes.length;
-    $('#alarm-add').disabled = AlarmManager.alarms.length >= 10;
-    $('#chime-add').disabled = AlarmManager.alarms.length >= 10;
+    $('#alarm-count').textContent = `${alarms.length} / ${alarmLimit}`;
+    $('#chime-count').textContent = `${chimes.length} / ${chimeLimit}`;
+    $('#alarm-add').disabled = alarms.length >= alarmLimit;
+    $('#chime-add').disabled = chimes.length >= chimeLimit;
     if (!alarms.length) {
       list.innerHTML = '<div class="empty"><span class="empty-symbol" aria-hidden="true">◴</span><p>まだアラームはありません</p><small>朝の目覚めも、ひと休みの時間も。</small></div>';
     }
@@ -288,7 +296,7 @@ const UI = {
     }
   },
   openEditor(alarm = null, chimeMode = false) {
-    if (!alarm && AlarmManager.alarms.length >= 10) return;
+    if (!alarm && (chimeMode ? AlarmManager.alarms.filter(a => a.chime).length >= chimeLimit : AlarmManager.alarms.filter(a => !a.chime).length >= alarmLimit)) return;
     this.editing = alarm?.id ?? null;
     this.editingChime = chimeMode || alarm?.chime === true;
     $('#dialog-title').textContent = this.editingChime ? (alarm ? '時報を編集' : '時報を追加') : (alarm ? 'アラームを編集' : 'アラームを追加');
@@ -297,8 +305,11 @@ const UI = {
     $('#alarm-enabled').checked = alarm?.enabled ?? true;
     $('#one-time').checked = alarm?.oneTime ?? false;
     $('#chime-option').hidden = !this.editingChime;
+    $('#chime-sound-field').hidden = !this.editingChime;
+    $('#chime-sound').hidden = !this.editingChime;
     $('#one-time-option').hidden = this.editingChime;
     $('#chime').checked = this.editingChime;
+    $('#chime-sound').value = alarm?.sound ?? 'classic';
     $('#one-time').disabled = this.editingChime;
     if (this.editingChime && !alarm) $('#one-time').checked = false;
     this.updateOneTimeFields();
@@ -312,7 +323,7 @@ const UI = {
     const oneTime = !this.editingChime && $('#one-time').checked;
     const chime = this.editingChime;
     if (!oneTime && !days.length) { $('#form-error').textContent = '曜日を1つ以上選んでください。'; return; }
-    if (!this.editing && AlarmManager.alarms.length >= 10) return;
+    if (!this.editing && (this.editingChime ? AlarmManager.alarms.filter(a => a.chime).length >= chimeLimit : AlarmManager.alarms.filter(a => !a.chime).length >= alarmLimit)) return;
     const [hour, minute] = $('#alarm-time').value.split(':').map(Number);
     let date = null;
     if (oneTime) {
@@ -323,7 +334,7 @@ const UI = {
       date = localDateString(scheduled);
     }
     const index = AlarmManager.alarms.findIndex(a => a.id === this.editing);
-    const alarm = { id: this.editing ?? crypto.randomUUID(), hour, minute, days: oneTime ? [new Date(`${date}T00:00:00`).getDay()] : days, date, oneTime, chime, label: $('#alarm-label').value.trim(), enabled: index >= 0 ? true : $('#alarm-enabled').checked };
+    const alarm = { id: this.editing ?? crypto.randomUUID(), hour, minute, days: oneTime ? [new Date(`${date}T00:00:00`).getDay()] : days, date, oneTime, chime, sound: chime ? $('#chime-sound').value : undefined, label: $('#alarm-label').value.trim(), enabled: index >= 0 ? true : $('#alarm-enabled').checked };
     if (index >= 0) { AlarmManager.alarms[index] = alarm; AlarmManager.cancelPending(alarm.id); }
     else AlarmManager.alarms.push(alarm);
     AlarmManager.save(); this.renderAlarms(); $('#alarm-dialog').close();
@@ -339,7 +350,7 @@ const UI = {
     $('#ring-detail').textContent = this.ringing.map(i => i.label).join('\n');
     $('#ring-snooze').hidden = !this.ringing.some(i => i.type === 'alarm' && !i.chime);
     if (!$('#ring-dialog').open) $('#ring-dialog').showModal();
-    SoundManager.play(this.ringing.some(i => i.chime));
+    SoundManager.play(this.ringing.find(i => i.chime)?.sound ?? (this.ringing.some(i => i.chime) ? 'classic' : null));
   },
   stopRing(snooze = false) {
     if (snooze) for (const item of this.ringing) {
@@ -372,6 +383,10 @@ document.addEventListener('click', () => SoundManager.unlock());
 document.addEventListener('keydown', () => SoundManager.unlock());
 $('#alarm-add').onclick = () => UI.openEditor();
 $('#chime-add').onclick = () => UI.openEditor(null, true);
+$('#chime-sound').onchange = () => {
+  SoundManager.chimeAudio.src = `sounds/${chimeSounds[$('#chime-sound').value] || chimeSounds.classic}`;
+  SoundManager.chimeAudio.load();
+};
 $('#alarm-form').onsubmit = event => UI.saveEditor(event);
 $('#dialog-close').onclick = $('#dialog-cancel').onclick = () => $('#alarm-dialog').close();
 $('#every-day').onclick = () => document.querySelectorAll('#days input').forEach(input => { input.checked = true; });
